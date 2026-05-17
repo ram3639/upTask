@@ -1,0 +1,86 @@
+services:
+  # ─── MongoDB ──────────────────────────────────
+  mongo:
+    image: mongo:7
+    container_name: uptask-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - uptask-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ─── Redis ────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: uptask-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - uptask-net
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # ─── Backend API ──────────────────────────────
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: uptask-api
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    env_file:
+      - ../backend/.env
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/uptask
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - uptask-net
+
+  # ─── Frontend (Production Build) ──────────────
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: uptask-web
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    volumes:
+      # Override the K8s nginx config with Docker-specific one
+      - ../frontend/nginx-docker.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+    networks:
+      - uptask-net
+
+volumes:
+  mongo_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  uptask-net:
+    driver: bridge

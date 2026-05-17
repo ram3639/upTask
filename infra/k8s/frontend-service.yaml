@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptask-frontend-service
+  labels:
+    app: uptask-frontend
+spec:
+  type: LoadBalancer
+  selector:
+    app: uptask-frontend
+  ports:
+    - name: http
+      port: 30080
+      targetPort: 80
+      protocol: TCP

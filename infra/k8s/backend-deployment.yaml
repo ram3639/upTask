@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uptask-backend
+  labels:
+    app: uptask-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: uptask-backend
+  template:
+    metadata:
+      labels:
+        app: uptask-backend
+    spec:
+      containers:
+        - name: backend
+          image: uptask-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: uptask-config
+            - secretRef:
+                name: uptask-secrets
+          env:
+            - name: FIREBASE_SERVICE_ACCOUNT_PATH
+              value: "./firebase-service-account.json"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptask-backend-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: uptask-backend
+  ports:
+    - protocol: TCP
+      port: 5000
+      targetPort: 5000
+      nodePort: 30050
